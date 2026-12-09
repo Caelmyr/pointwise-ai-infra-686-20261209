@@ -66,3 +66,31 @@ def packets(raw):
             break
         yield cursor, raw[cursor:start], raw[start:start + length]
         cursor = start + length
+
+
+def split_frames(text):
+    """Split a byte/character stream at complete tight-packed card frames.
+
+    Unlike :func:`packets`, the unconsumed suffix is returned so a card whose
+    bytes arrive across several ``feed`` calls can be reassembled.  Each frame
+    is ``(cursor, header, payload, end)`` with ``cursor`` relative to
+    ``text``.  A header declaring more than :data:`MAX_CARD` body bytes is a
+    hard rejection even when the body has not arrived yet.
+    """
+    frames = []
+    cursor = 0
+    total = len(text)
+    while cursor < total:
+        header = HEADER.match(text, cursor)
+        if header is None:
+            break
+        length = int(header.group(1))
+        if length > MAX_CARD:
+            raise AssayError('card_limit')
+        body_start = header.end()
+        body_end = body_start + length
+        if body_end > total:
+            break
+        frames.append((cursor, text[cursor:body_start], text[body_start:body_end], body_end))
+        cursor = body_end
+    return frames, text[cursor:]

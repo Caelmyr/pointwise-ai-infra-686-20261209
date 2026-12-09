@@ -1,6 +1,6 @@
 """Store original receipt cards and deliver only complete physical beads."""
 from ..contracts import AssayError, MAX_MARKS, integer
-from .card import packets, parse
+from .card import parse, split_frames
 from .ledger import Delivery
 
 
@@ -12,6 +12,8 @@ class Ribbon:
     def __init__(self, name, destination):
         self.name = name
         self.destination = destination
+        # Unframed suffix of the bytes already archived in ``raw``; it is the
+        # head of a card whose remaining bytes may arrive in later feeds.
         self.pending = ''
         self.raw = bytearray()
         self.cards = []
@@ -27,15 +29,23 @@ class Ribbon:
         incoming = text.encode('ascii')
         if len(self.raw) + len(incoming) > MAX_TAPE_BYTES:
             raise AssayError('tape_limit')
+        # ``pending`` is a suffix of ``raw``; this is the absolute tape offset
+        # at which the reassembly buffer starts.
+        tail_base = len(self.raw) - len(self.pending)
+        candidate = self.pending + text
+        frames, leftover = split_frames(candidate)
         new_cards = []
         new_beads = []
-        for start, header, payload in packets(text):
-            card = parse(self.name, len(self.cards) + len(new_cards), len(self.raw) + start, header, payload)
+        for cursor, header, payload, _end in frames:
+            card = parse(self.name, len(self.cards) + len(new_cards),
+                         tail_base + cursor, header, payload)
             new_cards.append(card)
             new_beads.extend(card.beads)
         if len(self.beads) + len(new_beads) > MAX_MARKS:
             raise AssayError('bead_limit')
-        return incoming, new_cards, new_beads, ''
+        # Staged result is applied by commit() only after every validation has
+        # succeeded, so a bad feed leaves raw, cards, beads and pending intact.
+        return incoming, new_cards, new_beads, leftover
 
     def commit(self, staged):
         incoming, cards, beads, pending = staged
