@@ -1,0 +1,6 @@
+services:
+  beadrail:
+    build: .
+    network_mode: none
+    stdin_open: true
+    tty: false

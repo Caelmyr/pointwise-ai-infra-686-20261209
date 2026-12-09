@@ -1,0 +1,9 @@
+{"op":"open","name":"左牌","destination":"left"}
+{"op":"feed","name":"左牌","fragment":"7:0/A1,B2"}
+{"op":"open","name":"右牌","destination":"right"}
+{"op":"feed","name":"右牌","fragment":"4:0/C3"}
+{"op":"open","name":"标样","destination":"reference"}
+{"op":"feed","name":"标样","fragment":"10:0/A1,B2,C3"}
+{"op":"quote","job":"常规","name":"标样","start":0,"count":3}
+{"op":"pull","job":"常规"}
+{"op":"box","number":0}
